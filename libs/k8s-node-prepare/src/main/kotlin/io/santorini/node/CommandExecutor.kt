@@ -56,12 +56,13 @@ class CommandExecutor(
         logger.info { "${ip}:准备执行阶段: ${phase.name}" }
         phase.commands.forEach { command ->
             if (command.conditionToRun?.let { it1 -> it1(this) } != false) {
+                logger.info { "执行指令:${command.cmd}" }
                 val result = executeCommand(command.cmd)
+                logger.info { "指令结果:${result}" }
                 if (!command.allowExitCode.contains(result.exitCode)) {
                     logger.error { "指令:${command.cmd}不符合结果:${result}" }
                     throw Exception(result.toString())
                 }
-                logger.debug { "指令:${command.cmd}结果:${result}" }
             } else {
                 logger.info { "指令:${command.cmd} 的前置条件没有满足，跳过" }
             }
@@ -136,11 +137,11 @@ class CommandExecutor(
     override fun close() {
         try {
             clientSession?.close()
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
         }
         try {
             sshClient?.close()
-        } catch (ignored: Exception) {
+        } catch (_: Exception) {
         }
     }
 
