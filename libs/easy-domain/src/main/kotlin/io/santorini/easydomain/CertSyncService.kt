@@ -3,7 +3,9 @@ package io.santorini.easydomain
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.santorini.kubernetes.KubernetesClientService
 import io.santorini.kubernetes.model.HostData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 
@@ -71,15 +73,18 @@ class CertSyncServiceImpl(
 
                     val fingerprint = certificateSha1Fingerprint(certPem)
                     val existing = uploader.listUploadedFingerprints(domain, key)
-                    if (fingerprint in existing) {
+                    if (fingerprint in existing.map { it.fingerprint }) {
                         logger.debug { "证书 $domain 已在证书池（指纹相同），跳过" }
                         skipped.add(domain)
                         continue
                     }
 
-                    uploader.upload(certificateName(secretName, fingerprint), certPem, keyPem, domain, key)
+                    uploader.upload(certificateName(secretName, fingerprint), certPem, keyPem, domain, key, existing)
                     synced.add(domain)
                 } catch (e: Exception) {
+                    if (e is CancellationException) {
+                        ensureActive()
+                    }
                     logger.error(e) { "同步 $namespace/$domain 的证书失败" }
                     failed[domain] = e.message ?: e.javaClass.simpleName
                 }

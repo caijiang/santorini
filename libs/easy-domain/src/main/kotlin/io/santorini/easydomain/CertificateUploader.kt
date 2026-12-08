@@ -6,8 +6,10 @@ import com.aliyun.auth.credentials.provider.DefaultCredentialProvider
 import com.aliyun.auth.credentials.provider.ICredentialProvider
 import com.aliyun.sdk.service.alb20200616.AsyncClient
 import com.aliyun.sdk.service.alb20200616.models.AssociateAdditionalCertificatesWithListenerRequest
+import com.aliyun.sdk.service.alb20200616.models.DissociateAdditionalCertificatesFromListenerRequest
 import com.aliyun.sdk.service.alb20200616.models.GetListenerAttributeRequest
 import com.aliyun.sdk.service.alb20200616.models.ListListenerCertificatesRequest
+import com.aliyun.sdk.service.cas20200407.models.DeleteUserCertificateRequest
 import com.aliyun.sdk.service.cas20200407.models.GetUserCertificateDetailRequest
 import com.aliyun.sdk.service.cdn20180510.models.DescribeDomainCertificateInfoRequest
 import darabonba.core.EndpointType
@@ -32,19 +34,21 @@ interface CertificateUploader : Closeable {
      * @param domain 证书绑定的域名
      * @return 该域名已上传证书的指纹集合（SHA-256，大写 HEX，无分隔符）
      */
-    suspend fun listUploadedFingerprints(domain: String, dest: CertificateDest): Set<String>
+    suspend fun listUploadedFingerprints(domain: String, dest: CertificateDest): Set<CertificateSummary>
 
     /**
      * 上传一张证书到证书池
      *
      * @return CAS 侧的证书 ID
+     * @param existing 当前域名已上传的证书指纹集合
      */
     suspend fun upload(
         name: String,
         certPem: String,
         privateKeyPem: String,
         domain: String,
-        dest: CertificateDest
+        dest: CertificateDest,
+        existing: Set<CertificateSummary> = emptySet()
     ): Long
 
     /**
@@ -158,7 +162,8 @@ class AliCertificateUploader(
         builder.build()
     }
 
-    override suspend fun listUploadedFingerprints(domain: String, dest: CertificateDest): Set<String> {
+    override suspend fun listUploadedFingerprints(domain: String, dest: CertificateDest): Set<CertificateSummary> {
+        // 结构要修改一下，返回当前域名关联的 fingerprint 以及 id(应该有 2 个 id)
         if (dest == CertificateDest.CDN) {
             val certsInCdn = cdnClient.describeDomainCertificateInfo(
                 DescribeDomainCertificateInfoRequest.builder()
@@ -167,13 +172,16 @@ class AliCertificateUploader(
             ).await().body?.certInfos?.certInfo
             logger.debug { "CDN $domain 上证书${certsInCdn?.size}张证书" }
             return certsInCdn?.mapNotNull {
-                it?.certId?.toLongOrNull()
-            }?.mapNotNull {
-                casClient.getUserCertificateDetail(
+                it.certId to it?.certId?.toLongOrNull()
+            }?.mapNotNull { (sid, id) ->
+                if (id == null) null
+                else casClient.getUserCertificateDetail(
                     GetUserCertificateDetailRequest.builder()
-                        .certId(it)
+                        .certId(id)
                         .build()
-                ).await().body?.fingerprint
+                ).await().body?.fingerprint?.let {
+                    CertificateSummary(sid, it)
+                }
             }?.toSet() ?: emptySet()
         }
         // 要确保即在 alb 也在 cas
@@ -185,11 +193,13 @@ class AliCertificateUploader(
 
         logger.debug { "ALB $listenerId 上证书${certsInAlb.size}张证书" }
 
-        return certsInAlb.mapNotNull {
-            val x = casClient.getUserCertificateDetail(it.toUserCertificateDetailRequest())
+        return certsInAlb.mapNotNull { cert ->
+            val x = casClient.getUserCertificateDetail(cert.toUserCertificateDetailRequest())
                 .await().body
             if (x.supportDomain(domain)) {
-                x.fingerprint
+                x.fingerprint?.let {
+                    CertificateSummary(cert.certificateId, it)
+                }
             } else
                 null
         }.toSet()
@@ -200,7 +210,8 @@ class AliCertificateUploader(
         certPem: String,
         privateKeyPem: String,
         domain: String,
-        dest: CertificateDest
+        dest: CertificateDest,
+        existing: Set<CertificateSummary>
     ): Long {
         // 上传要稍微复杂一些, 先在 cas 上过一道(幂等),然后再在 alb 上过一道.
         val id = casClient.uploadUserCertificateIfNotExist(name, certPem, privateKeyPem)
@@ -227,6 +238,43 @@ class AliCertificateUploader(
 
                 logger.info {
                     "ALB分配证书结果:${result.body.requestId} ${result.body.jobId}"
+                }
+
+                result?.body?.jobId?.let { jobId ->
+                    albClient.awaitForJobSuccess(jobId)
+                }
+
+                // 移除掉 除了 id 之外的同 alias 证书
+                existing.forEach { summary ->
+                    logger.info { "移除已存在的证书: $summary" }
+                    val rs1 = albClient.dissociateAdditionalCertificatesFromListener(
+                        DissociateAdditionalCertificatesFromListenerRequest.builder()
+                            .listenerId(listenerId)
+                            .certificates(
+                                listOf(
+                                    DissociateAdditionalCertificatesFromListenerRequest.Certificates.builder()
+                                        .certificateId(summary.certId)
+                                        .build()
+                                )
+                            )
+                            .build()
+                    ).await()
+                    logger.debug {
+                        "dissociateAdditionalCertificatesFromListener 结果:${rs1.statusCode}, ${rs1.body?.requestId}, ${rs1.body?.jobId}"
+                    }
+
+                    rs1.body?.jobId?.let { jobId ->
+                        albClient.awaitForJobSuccess(jobId)
+                    }
+
+                    val rs2 = casClient.deleteUserCertificate(
+                        DeleteUserCertificateRequest.builder()
+                            .certId(summary.toLongCertId())
+                            .build()
+                    ).await()
+                    logger.debug {
+                        "deleteUserCertificate 结果:${rs2.statusCode}, ${rs2.body?.requestId}"
+                    }
                 }
             }
         }

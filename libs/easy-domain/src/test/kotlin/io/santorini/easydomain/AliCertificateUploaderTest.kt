@@ -7,7 +7,9 @@ import com.aliyun.auth.credentials.provider.ICredentialProvider
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.santorini.easydomain.test.LocalAliyunConfig
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
 import kotlin.test.Ignore
@@ -138,24 +140,25 @@ yDFx8r7i9vIJU5HS3moZLkYWAOilMaV9N56A9Bgb6dNcHkvg3NoaYA==
     @Test
     @Ignore
     fun listUploadedFingerprints() = runTest {
-        workWithLocalAliyunConfig(javaClass) {
-            @Suppress("UnusedVariable", "unused") val provider = DefaultCredentialProvider.builder()
-                .addCustomizeProviders(
-                    object : ICredentialProvider {
-                        override fun getCredentials(): ICredential {
-                            return Credential.builder()
-                                .accessKeyId(it.accessKeyId)
-                                .accessKeySecret(it.accessKeySecret)
-                                .build()
-                        }
+        withContext(Dispatchers.Default.limitedParallelism(1)) {
+            workWithLocalAliyunConfig(javaClass) {
+                @Suppress("UnusedVariable", "unused") val provider = DefaultCredentialProvider.builder()
+                    .addCustomizeProviders(
+                        object : ICredentialProvider {
+                            override fun getCredentials(): ICredential {
+                                return Credential.builder()
+                                    .accessKeyId(it.accessKeyId)
+                                    .accessKeySecret(it.accessKeySecret)
+                                    .build()
+                            }
 
-                        override fun close() {
+                            override fun close() {
+                            }
                         }
-                    }
-                )
-                .build()
+                    )
+                    .build()
 
-            val uploader = AliCertificateUploader(it.accessKeyId, it.accessKeySecret, it.region, it.listenerId)
+                val uploader = AliCertificateUploader(it.accessKeyId, it.accessKeySecret, it.region, it.listenerId)
 
 //            AsyncClient.builder()
 //                .region(it.region)
@@ -186,45 +189,47 @@ yDFx8r7i9vIJU5HS3moZLkYWAOilMaV9N56A9Bgb6dNcHkvg3NoaYA==
 //                    client.setCdnDomainSSLCertificateIfAbsent(it.cdnDomain, it.region, id)
 //                }
 
-            println("listUploadedFingerprints,ALB:${uploader.listUploadedFingerprints(it.domain, CertificateDest.ALB)}")
-            println(
-                "listUploadedFingerprints,CDN:${
-                    uploader.listUploadedFingerprints(
-                        it.cdnDomain,
-                        CertificateDest.CDN
-                    )
-                }"
-            )
+                val albCurrent = uploader.listUploadedFingerprints(it.domain, CertificateDest.ALB)
+                println("listUploadedFingerprints,ALB:$albCurrent")
+                val cdnCurrent = uploader.listUploadedFingerprints(
+                    it.cdnDomain,
+                    CertificateDest.CDN
+                )
+                println(
+                    "listUploadedFingerprints,CDN:$cdnCurrent"
+                )
 
-            println(
-                "upload,ALB:${
-                    uploader.upload(
-                        "test-domain-${it.domain}",
-                        certPem,
-                        it.pk,
-                        it.domain,
-                        CertificateDest.ALB
-                    )
-                }"
-            )
-            println(
-                "upload,CDN:${
-                    uploader.upload(
-                        "test-domain-${it.cdnDomain}",
-                        it.cdnCert,
-                        it.cdnPrivateKey,
-                        it.cdnDomain,
-                        CertificateDest.CDN
-                    )
-                }"
-            )
+                // existing 测试应该独立进行
+                println(
+                    "upload,ALB:${
+                        uploader.upload(
+                            "test-domain-${it.domain}",
+                            certPem,
+                            it.pk,
+                            it.domain,
+                            CertificateDest.ALB,
+//                            albCurrent,
+                        )
+                    }"
+                )
+                println(
+                    "upload,CDN:${
+                        uploader.upload(
+                            "test-domain-${it.cdnDomain}",
+                            it.cdnCert,
+                            it.cdnPrivateKey,
+                            it.cdnDomain,
+                            CertificateDest.CDN,
+                        )
+                    }"
+                )
 
-            uploader.listUploadedFingerprints(it.domain, CertificateDest.ALB) shouldHaveSize 1
-            uploader.listUploadedFingerprints(it.cdnDomain, CertificateDest.CDN) shouldHaveSize 1
-            println("loadBalancerId:" + uploader.loadBalancerId())
-            println("cdnDomainCNames:" + uploader.cdnDomainCNames())
+                uploader.listUploadedFingerprints(it.domain, CertificateDest.ALB) shouldHaveSize 1
+                uploader.listUploadedFingerprints(it.cdnDomain, CertificateDest.CDN) shouldHaveSize 1
+                println("loadBalancerId:" + uploader.loadBalancerId())
+                println("cdnDomainCNames:" + uploader.cdnDomainCNames())
+            }
         }
     }
-
 
 }

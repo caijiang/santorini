@@ -35,4 +35,5 @@ dependencies {
     testImplementation(libs.kotlinxCoroutines.test)
     testImplementation("io.mockk:mockk:1.14.6")
     testImplementation("io.kotest:kotest-assertions-core:6.0.5")
+    testImplementation(libs.logback.classic)
 }

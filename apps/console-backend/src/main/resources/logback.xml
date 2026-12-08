@@ -17,4 +17,6 @@
     <logger name="io.santorini.console.HpaLive" level="info"/>
     <logger name="io.santorini.informer" level="info"/>
     <logger name="io.fabric8.kubernetes" level="info"/>
+
+    <logger name="com.aliyun.httpcomponent.httpclient.ApacheAsyncHttpClient" level="error"/>
 </configuration>

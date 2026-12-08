@@ -59,16 +59,21 @@ class CertSyncServiceTest {
         secretName: String? = hostname.replace(".", "-"),
     ): HostData = HostData(hostname, "letsencrypt", secretName, namespace).cleanShot()
 
-    private fun fakeUploader(existing: Set<String> = emptySet()): Pair<CertificateUploader, MutableList<String>> {
+    private fun fakeUploader(existing: Set<CertificateSummary> = emptySet()): Pair<CertificateUploader, MutableList<String>> {
         val uploaded = mutableListOf<String>()
         val uploader = object : CertificateUploader {
-            override suspend fun listUploadedFingerprints(domain: String, dest: CertificateDest): Set<String> = existing
+            override suspend fun listUploadedFingerprints(
+                domain: String,
+                dest: CertificateDest
+            ): Set<CertificateSummary> = existing
+
             override suspend fun upload(
                 name: String,
                 certPem: String,
                 privateKeyPem: String,
                 domain: String,
-                dest: CertificateDest
+                dest: CertificateDest,
+                existing: Set<CertificateSummary>
             ): Long {
                 uploaded.add(name)
                 return 1L
@@ -196,7 +201,7 @@ class CertSyncServiceTest {
             hosts = listOf(host("in-scope.example.com")),
             secrets = mapOf("$nsA/in-scope-example-com" to secretData()),
         )
-        val (uploader, uploaded) = fakeUploader(setOf(fingerprint))
+        val (uploader, uploaded) = fakeUploader(setOf(CertificateSummary("", fingerprint)))
         val sync = service(k8s, uploader)
 
         val report = sync.syncEligibleCerts()
@@ -247,7 +252,10 @@ class CertSyncServiceTest {
         )
         val uploaded = mutableListOf<String>()
         val uploader = object : CertificateUploader {
-            override suspend fun listUploadedFingerprints(domain: String, dest: CertificateDest): Set<String> =
+            override suspend fun listUploadedFingerprints(
+                domain: String,
+                dest: CertificateDest
+            ): Set<CertificateSummary> =
                 emptySet()
 
             override suspend fun upload(
@@ -255,7 +263,8 @@ class CertSyncServiceTest {
                 certPem: String,
                 privateKeyPem: String,
                 domain: String,
-                dest: CertificateDest
+                dest: CertificateDest,
+                existing: Set<CertificateSummary>
             ): Long {
                 uploaded.add(name)
                 return 1L
