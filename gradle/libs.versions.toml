@@ -12,6 +12,8 @@ kotlinxSerializationJSON = "1.7.2"
 kotlinxCoroutines = "1.8.1"
 ktor = "3.3.2"
 logback = "1.5.25"
+everestShare = "0.0.1"
+commonExt = "2.6.4"
 
 [libraries]
 koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
@@ -29,6 +31,10 @@ fabric8-kubernetes-httpclient-jdk = { module = "io.fabric8:kubernetes-httpclient
 aliyun-cas = { module = "com.aliyun:alibabacloud-cas20200407", version = "3.0.27" }
 aliyun-alb = { module = "com.aliyun:alibabacloud-alb20200616", version = "1.0.24" }
 aliyun-cdn = { module = "com.aliyun:alibabacloud-cdn20180510", version = "8.0.2" }
+
+everest-share-common = { module = "io.github.caijiang.everest.share:common", version.ref = "everestShare" }
+everest-share-common-jvm = { module = "io.github.caijiang.everest.share:common-jvm", version.ref = "everestShare" }
+common-ext-jakarta = { module = "io.github.caijiang:common-ext-jakarta", version.ref = "commonExt" }
 
 kotlin-kotlinLogging = { module = "io.github.oshai:kotlin-logging", version = "7.0.13" }
 

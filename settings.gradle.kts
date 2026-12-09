@@ -3,20 +3,30 @@
 // It is also used for some aspects of project-wide configuration, like managing plugins, dependencies, etc.
 // https://docs.gradle.org/current/userguide/settings_file_basics.html
 
+// settings 脚本没有生成 libs 访问器，直接读取版本目录，保证仓库过滤条件与依赖版本同源。
+val versionCatalogFile = file("gradle/libs.versions.toml")
+val everestShareVersionPattern = Regex("""^everestShare\s*=\s*"([^"]+)"\s*$""")
+val everestShareVersion = versionCatalogFile.readLines()
+    .firstNotNullOfOrNull { everestShareVersionPattern.matchEntire(it)?.groupValues?.get(1) }
+    ?: error("Version 'everestShare' not found in ${versionCatalogFile}")
+
+@Suppress("UnstableApiUsage")
 dependencyResolutionManagement {
     // Use Maven Central as the default repository (where Gradle will download dependencies) in all subprojects.
-    @Suppress("UnstableApiUsage")
+
     repositories {
 //        mavenLocal()
-//        https://central.sonatype.org/publish/publish-portal-snapshots/#consuming-via-gradle
-        maven {
-            name = "Central Portal Snapshots"
-            url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+        // https://central.sonatype.org/publish/publish-portal-snapshots/#consuming-via-gradle
+        if (everestShareVersion.contains("SNAPSHOT", ignoreCase = true)) {
+            maven {
+                name = "Central Portal Snapshots"
+                url = uri("https://central.sonatype.com/repository/maven-snapshots/")
 
-            // Only search this repository for the specific dependency
-            content {
-                includeVersion("io.github.caijiang.everest.share", "common", "1.0-SNAPSHOT")
-                includeVersion("io.github.caijiang.everest.share", "common-jvm", "1.0-SNAPSHOT")
+                // Only search this repository for the specific dependency
+                content {
+                    includeVersion("io.github.caijiang.everest.share", "common", everestShareVersion)
+                    includeVersion("io.github.caijiang.everest.share", "common-jvm", everestShareVersion)
+                }
             }
         }
         mavenCentral()

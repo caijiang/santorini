@@ -64,7 +64,7 @@ ktor {
 }
 
 dependencies {
-    implementation("io.github.caijiang.everest.share:common:1.0-SNAPSHOT")
+    implementation(libs.everest.share.common)
     implementation(project(":utils"))
     implementation(project(":share:santorini-model"))
     implementation(project(":libs:container-registry"))
