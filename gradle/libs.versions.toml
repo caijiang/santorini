@@ -14,6 +14,7 @@ ktor = "3.3.2"
 logback = "1.5.25"
 everestShare = "0.0.1"
 commonExt = "2.6.4"
+testcontainers = "2.0.5"
 
 [libraries]
 koin-ktor = { module = "io.insert-koin:koin-ktor", version.ref = "koin" }
@@ -35,6 +36,7 @@ aliyun-cdn = { module = "com.aliyun:alibabacloud-cdn20180510", version = "8.0.2"
 everest-share-common = { module = "io.github.caijiang.everest.share:common", version.ref = "everestShare" }
 everest-share-common-jvm = { module = "io.github.caijiang.everest.share:common-jvm", version.ref = "everestShare" }
 common-ext-jakarta = { module = "io.github.caijiang:common-ext-jakarta", version.ref = "commonExt" }
+testcontainers-mysql = { module = "org.testcontainers:testcontainers-mysql", version.ref = "testcontainers" }
 
 kotlin-kotlinLogging = { module = "io.github.oshai:kotlin-logging", version = "7.0.13" }
 

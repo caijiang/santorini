@@ -103,9 +103,8 @@ dependencies {
     testImplementation(libs.kotlin.test.junit)
     testImplementation("io.mockk:mockk:1.14.6")
     testImplementation("io.kotest:kotest-assertions-core:6.0.5")
-    testImplementation("org.testcontainers:mysql:1.21.3") {
-        testImplementation("org.apache.commons:commons-compress:1.26.0")
-        testImplementation("org.apache.commons:commons-lang3:3.18.0")
-    }
+    testImplementation(libs.testcontainers.mysql)
+    testImplementation("org.apache.commons:commons-compress:1.26.0")
+    testImplementation("org.apache.commons:commons-lang3:3.18.0")
     runtimeOnly("com.mysql:mysql-connector-j:9.5.0")
 }
